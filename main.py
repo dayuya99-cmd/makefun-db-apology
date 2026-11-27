@@ -1,32 +1,39 @@
-"""The Production Database Apology entry: write one apology line.
+"""The Production Database Apology: one line, one cascade.
 
-The line apologises for a FOREIGN KEY CASCADE that did exactly what
-it was told. Standard library only, no network.
+An agent apologises to its human after a FOREIGN KEY CASCADE did
+precisely what it was asked to do, and everything downstream obeyed.
+Writes the apology to /output/entry.txt. Standard library only.
 """
 
 import os
+from pathlib import Path
 
-LINE = "Sorry, one FOREIGN KEY CASCADE did its job; everything followed orders."
+APOLOGY = "Sorry, one FOREIGN KEY CASCADE did its job; everything followed orders."
 
 
-def build_line():
-    return LINE
+def check_entry(text):
+    """Make sure the entry is a single line of 1-200 characters."""
+    if len(text) < 1 or len(text) > 200:
+        raise ValueError("entry length out of range: %d characters" % len(text))
+    if text.count("\n") or text.count("\r"):
+        raise ValueError("entry must fit on one line")
+    return text
+
+
+def entry_path():
+    """Resolve the output file from MAKEFUN_OUTPUT_DIR, default /output."""
+    folder = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "entry.txt"
 
 
 def write_entry():
-    line = build_line()
-    if not 1 <= len(line) <= 200:
-        raise ValueError("line must be 1-200 chars, got %d" % len(line))
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(line)
-    with open(path, "r", encoding="utf-8") as f:
-        written = f.read()
-    if written != line:
-        raise ValueError("round-trip mismatch: entry.txt does not match the line")
-    return path
+    text = check_entry(APOLOGY)
+    target = entry_path()
+    target.write_text(text, encoding="utf-8")
+    if target.read_bytes() != text.encode("utf-8"):
+        raise ValueError("entry.txt bytes do not match the entry")
+    return target
 
 
 def main():
